@@ -9,6 +9,6 @@
     "deploy": "npx wrangler pages deploy site --project-name shyoy --branch main",
     "test:model101": "node test/model101/engine.test.mjs",
     "spice:model101": "node test/model101/spice.mjs",
-    "deploy:model101": "npx wrangler pages deploy model101 --project-name model101 --branch main"
+    "deploy:model101": "npx wrangler deploy --config wrangler.model101.jsonc"
   }
 }

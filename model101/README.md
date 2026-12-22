@@ -27,4 +27,4 @@ Any part can be changed while it plays: `post({ type: 'part', id: 'C48', v: 1e-9
 - `npm run test:model101`: tuning, filter, envelope and LFO ranges, keys, sequencer.
 - `npm run spice:model101`: exports the VCF netlist to ngspice and compares waveforms (needs ngspice).
 
-Deploy: `npm run deploy:model101`.
+Live at https://model101.johnnyhawk.org (Cloudflare Workers). Deploy: `npm run deploy:model101`.
