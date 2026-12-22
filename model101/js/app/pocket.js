@@ -1,0 +1,124 @@
+// model101: the pocket screen (v0.37.0, Johnny: "in phone mode, just have a screen with randomise and save, and also
+// generate new pattern and pattern density"; v0.40.0: the pattern part went with the sequencer). On a phone (short side under 600 px, touch) the app opens on this one
+// plain page instead of the panel: the sound's name, the shyoy word, which randomises the sound (rand.js, the same as
+// clicking the word on the 3D panel; UNDO steps back) and SAVE. Every
+// button (and 🎲, another invented name for the save) works through the app's own controls (#prj-save), so nothing new reaches
+// the engine. FULL PANEL goes to the panel and a small POCKET key comes back; the choice is kept (shyoy.pocket).
+// Open it anywhere with ?pocket=1 (and ?pocket=0 to stay off).
+(() => {
+  const isPhone = () => Math.min(innerWidth, innerHeight) < 600 && matchMedia('(pointer: coarse)').matches;
+  const q = new URLSearchParams(location.search).get('pocket');
+  let pref = null; try { pref = localStorage.getItem('model101.pocket'); } catch (e) {}
+  const wanted = () => q === '1' || (q !== '0' && pref !== 'off' && isPhone());
+  const css = document.createElement('style');
+  css.textContent = `
+#pocket { position: fixed; inset: 0; z-index: 200; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: #b9bbb8; color: #141414; font: 600 13px "Geist Mono", ui-monospace, Menlo, monospace; letter-spacing: .06em;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); box-sizing: border-box; }
+html.pocket #pocket { display: block; }
+#pocket * { box-sizing: border-box; }
+#pocket .pk-in { max-width: 460px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+#pocket .pk-top { display: flex; align-items: flex-end; justify-content: space-between; }
+#pocket .pk-logo { width: 120px; aspect-ratio: 547 / 200; background: #141414; -webkit-mask: url(icons/logo.png) center / contain no-repeat; mask: url(icons/logo.png) center / contain no-repeat; }
+#pocket .pk-ver { font-size: 11px; opacity: .55; }
+#pocket .pk-lcd { background: #0a0a0a; color: #f2f2f2; border-radius: 4px; padding: 12px 14px; font-size: 17px; letter-spacing: .08em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 46px; box-shadow: inset 0 2px 6px rgba(0,0,0,.6); }
+#pocket .pk-box { border: 2px solid #141414; border-radius: 6px; padding: 20px 14px 14px; position: relative; display: flex; flex-direction: column; gap: 14px; }
+#pocket .pk-box > h2 { position: absolute; top: -11px; left: 12px; margin: 0; background: #141414; color: #b9bbb8; font: 400 13px "Archivo Black", "Arial Black", sans-serif; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }
+#pocket .pk-rnd { align-self: center; width: min(60vw, 40vh, 260px); aspect-ratio: 547 / 200; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#pocket .pk-rnd .pk-rlogo { width: 100%; height: 100%; display: block; background: #141414; -webkit-mask: url(icons/logo.png) center / contain no-repeat; mask: url(icons/logo.png) center / contain no-repeat; transition: transform .12s; }
+#pocket .pk-rnd:active .pk-rlogo { transform: scale(.94); }
+#pocket .pk-rnd.spin .pk-rlogo { animation: pk-wob .5s ease-in-out infinite; }
+@keyframes pk-wob { 50% { transform: perspective(300px) rotateX(18deg) rotateY(-14deg); } }
+#pocket .pk-cap { text-align: center; font-size: 11px; opacity: .7; margin-top: 6px; }
+#pocket .pk-pair { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 12px; }
+#pocket .pk-pair > div { display: flex; flex-direction: column; align-items: center; }
+#pocket .pk-row .pk-key { font-size: 11px; letter-spacing: .04em; padding: 0 6px; }
+#pocket .pk-row { display: flex; gap: 10px; align-items: center; }
+#pocket .pk-key { flex: 1; min-height: 48px; border: 0; border-radius: 5px; background: #1c1c1c; color: #eee; font: inherit; font-size: 14px; letter-spacing: .1em;
+  box-shadow: 0 3px 0 #000, inset 0 1px 0 rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#pocket .pk-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+#pocket .pk-key.small { flex: 0 0 auto; min-height: 40px; padding: 0 16px; font-size: 12px; }
+#pocket .pk-key i { width: 9px; height: 9px; border-radius: 50%; background: #4a1810; box-shadow: inset 0 1px 1px rgba(0,0,0,.6); }
+#pocket .pk-key.on i { background: #ff4a2a; box-shadow: 0 0 8px #ff4a2a; }
+#pocket .pk-name { flex: 1; min-width: 0; height: 48px; border: 2px solid #141414; border-radius: 5px; background: #d6d7d4; color: #141414; font: inherit; font-size: 16px; padding: 0 12px; letter-spacing: .04em; }
+#pocket .pk-full { margin-top: auto; align-self: center; background: none; border: 0; color: #141414; font: inherit; font-size: 12px; text-decoration: underline; opacity: .7; padding: 10px; cursor: pointer; }
+#pk-back { position: fixed; z-index: 150; right: 10px; top: max(10px, env(safe-area-inset-top)); display: none; border: 0; border-radius: 16px; background: #141414; color: #eee;
+  font: 600 12px "Geist Mono", ui-monospace, monospace; letter-spacing: .08em; padding: 9px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+html.pocket-able:not(.pocket) #pk-back { display: block; }
+/* v0.37.1 (Johnny: not showing properly in landscape): sideways, the sound sits on the left and the name and pattern on
+   the right, sized to the short height */
+@media (orientation: landscape) {
+  #pocket { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-top: 12px; padding-bottom: 12px; }
+  #pocket .pk-in { max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 12px 18px; align-content: start; }
+  #pocket .pk-top { grid-column: 1; grid-row: 1; }
+  #pocket .pk-logo { width: 96px; }
+  #pocket .pk-lcd { grid-column: 2; grid-row: 1; align-self: end; min-height: 40px; padding: 9px 12px; font-size: 15px; }
+  #pocket .pk-box.rz { grid-column: 1; grid-row: 2 / 5; gap: 12px; }
+  #pocket .pk-box.snd { grid-column: 2; grid-row: 2; gap: 10px; }
+  #pocket .pk-full { grid-column: 2; grid-row: 4; margin: 0; align-self: end; justify-self: end; }
+  #pocket .pk-rnd { width: min(50vh, 220px); }
+  #pocket .pk-key { min-height: 42px; }
+  #pocket .pk-name { height: 42px; }
+}`;
+  document.head.appendChild(css);
+  // v0.44.0: the stickers are gone; the randomise key is the shyoy word, as on the panel
+  const SMILE = '<span class="pk-rlogo"></span>';
+  const el = document.createElement('div'); el.id = 'pocket'; el.setAttribute('role', 'main');
+  el.innerHTML = `<div class="pk-in">
+  <div class="pk-top"><span class="pk-logo" role="img" aria-label="model101"></span><span class="pk-ver"></span></div>
+  <div class="pk-lcd" aria-live="polite"></div>
+  <section class="pk-box rz"><h2>RANDOMISE</h2>
+    <div class="pk-pair">
+      <div><button class="pk-rnd" aria-label="Randomise the sound">${SMILE}</button><div class="pk-cap">SOUND</div></div>
+    </div>
+    <div class="pk-row"><button class="pk-key" data-k="undo">UNDO</button></div>
+  </section>
+  <section class="pk-box snd"><h2>SAVE</h2>
+    <div class="pk-row"><input class="pk-name" type="text" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="NAME…" aria-label="Preset name"><button class="pk-key small" data-k="name" aria-label="Another name">🎲</button><button class="pk-key small" data-k="save">SAVE</button></div>
+  </section>
+  <button class="pk-full">FULL PANEL</button>
+</div>`;
+  document.body.appendChild(el);
+  const back = document.createElement('button'); back.id = 'pk-back'; back.textContent = 'POCKET'; document.body.appendChild(back);
+  const $ = (s) => el.querySelector(s);
+  const lcd = $('.pk-lcd'), rnd = $('.pk-rnd'), nameIn = $('.pk-name');
+  $('.pk-ver').textContent = (document.getElementById('ver') || {}).textContent || '';
+  const prjName = document.getElementById('prj-name');
+  const curName = () => (document.querySelector('#prj-bar .pm-btn .cur') || {}).textContent || '';
+  rnd.onclick = () => model101Rand.roll();
+  $('[data-k=undo]').onclick = () => model101Rand.back();
+  $('[data-k=save]').onclick = () => {
+    const n = nameIn.value.trim(); if (n) prjName.value = n;
+    document.getElementById('prj-save').click(); nameIn.blur();
+  };
+  // Johnny: a randomise for the preset name too (the namer, as the panel's 🎲)
+  $('[data-k=name]').onclick = () => { prjBar.suggest(true); nameIn.value = prjName.value; };
+  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-k=save]').click(); });
+  // keeps the page in step with the app (randomise, a save, a preset loaded elsewhere)
+  function sync() {
+    if (!document.documentElement.classList.contains('pocket')) return;
+    const t = model101Rand.reel || curName(); if (lcd.textContent !== t) lcd.textContent = t;
+    rnd.classList.toggle('spin', model101Rand.spinning);
+    if (document.activeElement !== nameIn && nameIn.value !== prjName.value) nameIn.value = prjName.value;
+  }
+  setInterval(sync, 90);
+  // the panel behind is put to sleep while the pocket page is up (the 3D view draws nothing then)
+  const quiet = () => { if (window.panel3d && window.panel3d.ready && document.documentElement.dataset.view === '3d') window.panel3d.hide(); };
+  function show(on, keep) {
+    const root = document.documentElement; root.classList.toggle('pocket', on);
+    if (keep) { pref = on ? null : 'off'; try { on ? localStorage.removeItem('model101.pocket') : localStorage.setItem('model101.pocket', 'off'); } catch (e) {} }
+    if (on) { quiet(); if (window.model101Splash) window.model101Splash.done(); sync(); }
+    else if (window.model101View) window.model101View(root.dataset.view || '3d');
+  }
+  $('.pk-full').onclick = () => show(false, true);
+  back.onclick = () => show(true, true);
+  const able = () => { const a = q === '1' || isPhone(); document.documentElement.classList.toggle('pocket-able', a); return a; };
+  able(); addEventListener('resize', able);
+  if (wanted()) {
+    show(true);
+    // the 3D view may still be loading: put it to sleep as soon as it is up
+    const t = setInterval(() => { if (window.panel3d && window.panel3d.ready) { clearInterval(t); if (document.documentElement.classList.contains('pocket')) quiet(); } }, 300);
+    setTimeout(() => clearInterval(t), 30000);
+  }
+})();

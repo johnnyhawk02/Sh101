@@ -1,0 +1,8 @@
+// model101 on Cloudflare Workers. Not named wrangler.jsonc, so Shyoy's `wrangler pages deploy` from this folder never picks it up.
+{
+  "name": "model101",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "model101" },
+  "routes": [{ "pattern": "model101.johnnyhawk.org", "custom_domain": true }]
+}
